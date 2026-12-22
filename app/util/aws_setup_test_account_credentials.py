@@ -12,7 +12,6 @@ logger = glueops.setup_logging.configure(level=os.getenv("LOG_LEVEL", "INFO"))
 
 ROLE_NAME = "glueops-captain-role"
 ADMIN_POLICY_ARN = "arn:aws:iam::aws:policy/AdministratorAccess"
-HUB_PROFILE = "glueops-dev-hub"
 HUB_PERMISSION_SET = "CaptainAccess"
 # Changing this changes every dev account's external ID, which breaks the clusters configured with it.
 EXTERNAL_ID_NAMESPACE = uuid.UUID("6f18b939-d767-4114-a070-bc30dbbbdd8b")
@@ -98,31 +97,54 @@ def set_up_captain_account_access(account_name):
     logger.info(f"AWS access set up for {account_name} ({account_id})")
 
     role_arn = f"arn:aws:iam::{account_id}:role/{ROLE_NAME}"
-    # No quotes in the comments: zsh runs pasted "#" lines by default, so an apostrophe swallows the rest.
+    # OpenTofu uses the hub profile, because the EKS module assumes the role itself. kubectl and the AWS CLI use captain.
     return f"""\
-# {account_name} ({account_id}) is ready.
+cat >| .env <<'ENV'
+# AWS access for {account_name} ({account_id}). No secrets in here.
+# Setting the account up again replaces this whole file, so keep other settings elsewhere.
+#
+# In the module block of the cluster (needs EKS module v0.57.0 or newer):
+#   iam_role_to_assume   = "{role_arn}"
+#   iam_role_external_id = "{external_id}"
 
-# 1. In the module block of the cluster (needs EKS module v0.57.0 or newer):
-#      iam_role_to_assume   = "{role_arn}"
-#      iam_role_external_id = "{external_id}"
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION AWS_DEFAULT_REGION
+export AWS_CONFIG_FILE=~/.aws/{account_name}
+export KUBECONFIG=~/.kube/{account_name}
+export AWS_PROFILE=hub
 
-# 2. Set up the AWS profiles. Safe to run again.
-aws configure set sso_start_url {sso_start_url} --profile {HUB_PROFILE}
-aws configure set sso_region {sso_region} --profile {HUB_PROFILE}
-aws configure set sso_account_id {hub_account_id} --profile {HUB_PROFILE}
-aws configure set sso_role_name {HUB_PERMISSION_SET} --profile {HUB_PROFILE}
-aws configure set source_profile {HUB_PROFILE} --profile {account_name}
-aws configure set role_arn {role_arn} --profile {account_name}
-aws configure set external_id {external_id} --profile {account_name}
-aws configure set region us-west-2 --profile {account_name}
+mkdir -p ~/.aws ~/.kube
+cat >| "$AWS_CONFIG_FILE" <<'EOF'
+# For logging in, and OpenTofu.
+[profile hub]
+sso_start_url = {sso_start_url}
+sso_region = {sso_region}
+sso_account_id = {hub_account_id}
+sso_role_name = {HUB_PERMISSION_SET}
+region = us-west-2
 
-# 3. Log in. Old keys override the profiles, so clear them, and remove them from any .env file.
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
-aws sso login --profile {HUB_PROFILE} --use-device-code
+# For kubectl, and the AWS CLI with --profile captain.
+[profile captain]
+source_profile = hub
+role_arn = {role_arn}
+external_id = {external_id}
+region = us-west-2
+EOF
 
-# 4. OpenTofu always uses the hub profile:
-export AWS_PROFILE={HUB_PROFILE}
-
-# 5. kubectl, once the cluster exists:
-aws eks update-kubeconfig --region us-west-2 --name captain-cluster --profile {account_name}
+# Log in, only if needed, and only when someone is there to approve it.
+# Only ever approve a code that is showing in your own terminal.
+if ! aws sts get-caller-identity > /dev/null 2>&1 && [ -t 0 ]; then
+  aws sso login --use-device-code
+fi
+# Set up kubectl, once the cluster exists.
+if aws eks update-kubeconfig --name captain-cluster --profile captain > /dev/null 2>&1; then
+  echo "Ready: AWS and kubectl for {account_name}."
+elif aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
+  echo "Ready: AWS for {account_name}. There is no cluster yet, so kubectl is not set up."
+elif aws sts get-caller-identity > /dev/null 2>&1; then
+  echo "Logged in, but {ROLE_NAME} in {account_name} is not usable. Run the account setup again."
+else
+  echo "Not logged in. Run: aws sso login --use-device-code"
+fi
+ENV
+source .env
 """

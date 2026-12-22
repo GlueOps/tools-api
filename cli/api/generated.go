@@ -561,7 +561,8 @@ type ClientInterface interface {
 	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Set up access to an AWS sub-account
 	//
 	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+	// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+	// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -571,7 +572,8 @@ type ClientInterface interface {
 	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Set up access to an AWS sub-account
 	//
 	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+	// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+	// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1072,7 +1074,8 @@ func (c *Client) ResetGithubOrganizationV1ResetGithubOrganizationDelete(ctx cont
 // CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Set up access to an AWS sub-account
 //
 // If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1092,7 +1095,8 @@ func (c *Client) CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentia
 // CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Set up access to an AWS sub-account
 //
 // If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1946,7 +1950,8 @@ type ClientWithResponsesInterface interface {
 	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Set up access to an AWS sub-account
 	//
 	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+	// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+	// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1956,7 +1961,8 @@ type ClientWithResponsesInterface interface {
 	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Set up access to an AWS sub-account
 	//
 	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+	// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+	// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2904,7 +2910,8 @@ func (c *ClientWithResponses) ResetGithubOrganizationV1ResetGithubOrganizationDe
 // CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Set up access to an AWS sub-account
 //
 // If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2920,7 +2927,8 @@ func (c *ClientWithResponses) CreateCredentialsForAwsCaptainAccountV1SetupAwsAcc
 // CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Set up access to an AWS sub-account
 //
 // If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+// Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+// There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

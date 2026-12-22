@@ -1,4 +1,7 @@
+import configparser
 import json
+import os
+import subprocess
 
 import boto3
 import pytest
@@ -63,24 +66,88 @@ def test_creates_role_that_trusts_only_the_hub(managed_policies, accounts):
     attached = iam.list_attached_role_policies(RoleName=aws.ROLE_NAME)["AttachedPolicies"]
     assert [policy["PolicyArn"] for policy in attached] == [aws.ADMIN_POLICY_ARN]
     assert iam.list_users()["Users"] == []
-    role_arn = f"arn:aws:iam::{accounts[NAME]}:role/glueops-captain-role"
-    assert f'iam_role_to_assume   = "{role_arn}"' in output
+    assert f'iam_role_to_assume   = "arn:aws:iam::{accounts[NAME]}:role/glueops-captain-role"' in output
     assert f'iam_role_external_id = "{external_id}"' in output
-    assert [line for line in output.splitlines() if line and not line.startswith("#")] == [
-        "aws configure set sso_start_url https://example.awsapps.com/start --profile glueops-dev-hub",
-        "aws configure set sso_region eu-west-1 --profile glueops-dev-hub",
-        f"aws configure set sso_account_id {accounts['hub']} --profile glueops-dev-hub",
-        "aws configure set sso_role_name CaptainAccess --profile glueops-dev-hub",
-        f"aws configure set source_profile glueops-dev-hub --profile {NAME}",
-        f"aws configure set role_arn {role_arn} --profile {NAME}",
-        f"aws configure set external_id {external_id} --profile {NAME}",
-        f"aws configure set region us-west-2 --profile {NAME}",
-        "unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN",
-        "aws sso login --profile glueops-dev-hub --use-device-code",
-        "export AWS_PROFILE=glueops-dev-hub",
-        f"aws eks update-kubeconfig --region us-west-2 --name captain-cluster --profile {NAME}",
-    ]
-    assert "'" not in output, "an apostrophe breaks pasting into zsh"
+
+
+FAKE_AWS = """#!/bin/sh
+echo "$AWS_PROFILE $*" >> "$HOME/calls"
+case "$*" in
+  "sts get-caller-identity") [ "$LOGGED_IN" = yes ] ;;
+  "sts get-caller-identity --profile captain") [ "$ROLE" = yes ] ;;
+  "eks "*) [ "$CLUSTER" = yes ] ;;
+  "sso login "*) [ "$FAKE_LOGIN" = yes ] ;;
+  *) false ;;
+esac
+exit $?
+"""
+
+
+@pytest.fixture
+def paste(managed_policies, accounts, tmp_path):
+    """Pastes the output into a shell, in a repo that already has a .env."""
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/aws").write_text(FAKE_AWS)
+    (tmp_path / "bin/aws").chmod(0o755)
+    (tmp_path / ".env").write_text("export AWS_ACCESS_KEY_ID=old\nexport LEFTOVER=old\n")
+    output = aws.set_up_captain_account_access(NAME)
+
+    def run(command="", stdin=subprocess.DEVNULL, **env):
+        script = f'{output}{command}\necho "[$AWS_PROFILE][$AWS_ACCESS_KEY_ID][$KUBECONFIG]"\n'
+        return subprocess.run(
+            ["bash", "-euc", script.replace("$AWS_ACCESS_KEY_ID", "${AWS_ACCESS_KEY_ID:-}")],
+            cwd=tmp_path, stdin=stdin, capture_output=True, text=True, check=True,
+            env={"HOME": str(tmp_path), "PATH": f"{tmp_path}/bin:/usr/bin:/bin", "AWS_ACCESS_KEY_ID": "old", **env},
+        ).stdout
+
+    return run
+
+
+def test_pasting_replaces_env_and_writes_both_profiles(paste, accounts, tmp_path):
+    first = paste()
+    written = (tmp_path / ".env").read_text()
+    assert "LEFTOVER" not in written and "ACCESS_KEY_ID=old" not in written
+    assert f"[hub][][{tmp_path}/.kube/{NAME}]" in first
+
+    config = configparser.ConfigParser()
+    config.read(tmp_path / ".aws" / NAME)
+    assert {name: dict(config[name]) for name in config.sections()} == {
+        "profile hub": {
+            "sso_start_url": "https://example.awsapps.com/start",
+            "sso_region": "eu-west-1",
+            "sso_account_id": accounts["hub"],
+            "sso_role_name": "CaptainAccess",
+            "region": "us-west-2",
+        },
+        "profile captain": {
+            "source_profile": "hub",
+            "role_arn": f"arn:aws:iam::{accounts[NAME]}:role/glueops-captain-role",
+            "external_id": aws._external_id(accounts[NAME]),
+            "region": "us-west-2",
+        },
+    }
+    assert paste("source .env") == first.replace("[hub]", "Not logged in. Run: aws sso login --use-device-code\n[hub]")
+    assert (tmp_path / ".env").read_text() == written
+
+
+def test_env_reports_what_is_ready_and_never_waits_for_a_login(paste, tmp_path):
+    assert "Not logged in." in paste()
+    assert "Run the account setup again." in paste(LOGGED_IN="yes")
+    assert f"Ready: AWS for {NAME}. There is no cluster yet" in paste(LOGGED_IN="yes", ROLE="yes")
+    assert f"Ready: AWS and kubectl for {NAME}." in paste(LOGGED_IN="yes", ROLE="yes", CLUSTER="yes")
+    calls = (tmp_path / "calls").read_text()
+    assert "sso login" not in calls
+    assert "hub eks update-kubeconfig --name captain-cluster --profile captain" in calls
+
+
+def test_env_asks_for_a_login_only_when_needed(paste, tmp_path):
+    controller, terminal = os.openpty()
+    paste(stdin=terminal, LOGGED_IN="yes")
+    assert "sso login" not in (tmp_path / "calls").read_text()
+    paste(stdin=terminal, FAKE_LOGIN="yes")
+    assert "hub sso login --use-device-code" in (tmp_path / "calls").read_text()
+    os.close(terminal)
+    os.close(controller)
 
 
 def test_rerun_keeps_the_role_and_returns_the_same_output(managed_policies, accounts):

@@ -165,7 +165,8 @@ async def hello(request: StorageBucketsRequest):
 def create_credentials_for_aws_captain_account(request: AwsCredentialsRequest):
     """
     If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-    It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+    Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+    There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
     """
     return aws_setup_test_account_credentials.set_up_captain_account_access(request.aws_sub_account_name)
 
