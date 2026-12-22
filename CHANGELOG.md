@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/GlueOps/tools-api/compare/v0.11.0...v0.11.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* leave kubectl alone in the AWS .env file ([#134](https://github.com/GlueOps/tools-api/issues/134)) ([365ab07](https://github.com/GlueOps/tools-api/commit/365ab07ebaa67b2e9c485bddd5f2a522acd5c36d))
+
 ## [0.11.0](https://github.com/GlueOps/tools-api/compare/v0.10.0...v0.11.0) (2026-12-22)
 
 
