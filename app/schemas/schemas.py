@@ -28,7 +28,8 @@ class StorageBucketsRequest(BaseModel):
     captain_domain: str = Field(...,example = 'nonprod.foobar.onglueops.rocks')
 
 class AwsCredentialsRequest(BaseModel):
-    aws_sub_account_name: str = Field(...,example = 'glueops-captain-foobar')
+    # The pattern keeps shared accounts out, and makes the name safe to put in the returned commands.
+    aws_sub_account_name: str = Field(..., pattern=r'^glueops-captain-[a-z0-9-]+$', example='glueops-captain-foobar')
 
 class AwsNukeAccountRequest(BaseModel):
     aws_sub_account_name: str  = Field(...,example = 'glueops-captain-foobar')

@@ -558,20 +558,20 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/reset-github-organization (the `ResetGithubOrganizationV1ResetGithubOrganizationDelete` operationId).
 	ResetGithubOrganizationV1ResetGithubOrganizationDelete(ctx context.Context, body ResetGithubOrganizationV1ResetGithubOrganizationDeleteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Get admin credentials for an AWS sub-account
+	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Set up access to an AWS sub-account
 	//
-	// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-	// This can also be used to just get Admin access to a desired sub account.
+	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/setup-aws-account-credentials (the `CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost` operationId).
 	CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Get admin credentials for an AWS sub-account
+	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Set up access to an AWS sub-account
 	//
-	// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-	// This can also be used to just get Admin access to a desired sub account.
+	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1069,10 +1069,10 @@ func (c *Client) ResetGithubOrganizationV1ResetGithubOrganizationDelete(ctx cont
 	return c.Client.Do(req)
 }
 
-// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Get admin credentials for an AWS sub-account
+// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBody Set up access to an AWS sub-account
 //
-// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-// This can also be used to just get Admin access to a desired sub account.
+// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1089,10 +1089,10 @@ func (c *Client) CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentia
 	return c.Client.Do(req)
 }
 
-// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Get admin credentials for an AWS sub-account
+// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost Set up access to an AWS sub-account
 //
-// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-// This can also be used to just get Admin access to a desired sub account.
+// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1943,20 +1943,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/reset-github-organization (the `ResetGithubOrganizationV1ResetGithubOrganizationDelete` operationId).
 	ResetGithubOrganizationV1ResetGithubOrganizationDeleteWithResponse(ctx context.Context, body ResetGithubOrganizationV1ResetGithubOrganizationDeleteJSONRequestBody, reqEditors ...RequestEditorFn) (*ResetGithubOrganizationV1ResetGithubOrganizationDeleteResponse, error)
 
-	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Get admin credentials for an AWS sub-account
+	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Set up access to an AWS sub-account
 	//
-	// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-	// This can also be used to just get Admin access to a desired sub account.
+	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/setup-aws-account-credentials (the `CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPost` operationId).
 	CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostResponse, error)
 
-	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Get admin credentials for an AWS sub-account
+	// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Set up access to an AWS sub-account
 	//
-	// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-	// This can also be used to just get Admin access to a desired sub account.
+	// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+	// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2901,10 +2901,10 @@ func (c *ClientWithResponses) ResetGithubOrganizationV1ResetGithubOrganizationDe
 	return ParseResetGithubOrganizationV1ResetGithubOrganizationDeleteResponse(rsp)
 }
 
-// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Get admin credentials for an AWS sub-account
+// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithBodyWithResponse Set up access to an AWS sub-account
 //
-// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-// This can also be used to just get Admin access to a desired sub account.
+// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2917,10 +2917,10 @@ func (c *ClientWithResponses) CreateCredentialsForAwsCaptainAccountV1SetupAwsAcc
 	return ParseCreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostResponse(rsp)
 }
 
-// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Get admin credentials for an AWS sub-account
+// CreateCredentialsForAwsCaptainAccountV1SetupAwsAccountCredentialsPostWithResponse Set up access to an AWS sub-account
 //
-// If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-// This can also be used to just get Admin access to a desired sub account.
+// If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+// It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
