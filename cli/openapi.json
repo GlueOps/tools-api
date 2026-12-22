@@ -48,7 +48,7 @@
     "/v1/setup-aws-account-credentials": {
       "post": {
         "summary": "Set up access to an AWS sub-account",
-        "description": "If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.\nPaste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.\nThere are no access keys in it. It is safe to run again, and the values stay the same after a nuke.",
+        "description": "If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.\nPaste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu and the AWS CLI. For kubectl on EKS, the file has the command to run. The file also has the values for the cluster's module block.\nThere are no access keys in it. It is safe to run again, and the values stay the same after a nuke.",
         "operationId": "create_credentials_for_aws_captain_account_v1_setup_aws_account_credentials_post",
         "requestBody": {
           "content": {
@@ -87,7 +87,7 @@
     "/v1/customer-aws-env": {
       "post": {
         "summary": "Create the .env file for a customer's AWS account",
-        "description": "Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.\nPaste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.",
+        "description": "Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.\nPaste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu and the AWS CLI. For kubectl on EKS, the file has the command to run.",
         "operationId": "create_customer_aws_env_v1_customer_aws_env_post",
         "requestBody": {
           "content": {

@@ -81,22 +81,23 @@ def _env_block(name, role_arn, external_id, hub_account_id, sso_start_url, sso_r
     account_id = role_arn.split(":")[4]
     # Where the AWS CLI keeps the login of a profile that has its own sso_start_url.
     token_file = hashlib.sha1(sso_start_url.encode()).hexdigest() + ".json"
-    # OpenTofu uses the hub profile, because the EKS module assumes the role itself. kubectl and the AWS CLI use captain.
+    # OpenTofu uses the hub profile, because the EKS module assumes the role itself. The AWS CLI uses captain, and so does kubectl on EKS.
     return f"""\
 cat >| .env <<'ENV'
 # AWS access for {name} ({account_id}). No secrets in here.
 # Pasting a new one replaces this whole file, so keep other settings elsewhere.
 #
-# In the module block of the cluster (needs EKS module v0.57.0 or newer):
+# On EKS, in the module block of the cluster (needs v0.57.0 or newer):
 #   iam_role_to_assume   = "{role_arn}"
 #   iam_role_external_id = "{external_id}"
+# And once the cluster exists, to set up kubectl:
+#   aws eks update-kubeconfig --name captain-cluster --profile captain
 
 unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION AWS_DEFAULT_REGION
 export AWS_CONFIG_FILE=~/.aws/glueops/{name}-{account_id}
-export KUBECONFIG=~/.kube/glueops/{name}-{account_id}
 export AWS_PROFILE=hub
 
-mkdir -p ~/.aws/glueops ~/.kube/glueops
+mkdir -p ~/.aws/glueops
 cat >| "$AWS_CONFIG_FILE" <<'EOF'
 # For logging in, and OpenTofu.
 [profile hub]
@@ -106,7 +107,7 @@ sso_account_id = {hub_account_id}
 sso_role_name = {HUB_PERMISSION_SET}
 region = {region}
 
-# For kubectl, and the AWS CLI with --profile captain.
+# For the AWS CLI with --profile captain, and kubectl on EKS.
 [profile captain]
 source_profile = hub
 role_arn = {role_arn}
@@ -129,11 +130,8 @@ else
   # Needs jq. Without it, the time is left out.
   jq -r '.expiresAt | fromdate - now | "Login lasts another \\(. / 3600 | floor)h \\(. % 3600 / 60 | floor)m."' \\
     ~/.aws/sso/cache/{token_file} 2> /dev/null || true
-  # Set up kubectl, once the cluster exists.
-  if aws eks update-kubeconfig --name captain-cluster --profile captain > /dev/null 2>&1; then
-    echo "Ready: AWS and kubectl for {name} ({account_id})."
-  elif aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
-    echo "Ready: AWS for {name} ({account_id}). No captain-cluster is ready in {region}, so kubectl is not set up."
+  if aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
+    echo "Ready: AWS for {name} ({account_id}) in {region}."
   else
     echo "Logged in, but the role in {name} ({account_id}) is not usable. {fix}"
   fi

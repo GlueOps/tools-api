@@ -77,7 +77,6 @@ echo "$AWS_PROFILE $*" >> "$HOME/calls"
 case "$*" in
   "sts get-caller-identity") [ "$LOGGED_IN" = yes ] ;;
   "sts get-caller-identity --profile captain") [ "$ROLE" = yes ] ;;
-  "eks "*) [ "$CLUSTER" = yes ] ;;
   "sso login "*) [ "$FAKE_LOGIN" = yes ] ;;
   *) false ;;
 esac
@@ -99,7 +98,7 @@ def paste(managed_policies, accounts, tmp_path):
         return subprocess.run(
             ["bash", "-euc", script.replace("$AWS_ACCESS_KEY_ID", "${AWS_ACCESS_KEY_ID:-}")],
             cwd=tmp_path, stdin=stdin, capture_output=True, text=True, check=True,
-            env={"HOME": str(tmp_path), "PATH": f"{tmp_path}/bin:/usr/bin:/bin", "AWS_ACCESS_KEY_ID": "old", **env},
+            env={"HOME": str(tmp_path), "PATH": f"{tmp_path}/bin:/usr/bin:/bin", "AWS_ACCESS_KEY_ID": "old", "KUBECONFIG": "mine", **env},
         ).stdout
 
     return run
@@ -109,7 +108,7 @@ def test_pasting_replaces_env_and_writes_both_profiles(paste, accounts, tmp_path
     first = paste()
     written = (tmp_path / ".env").read_text()
     assert "LEFTOVER" not in written and "ACCESS_KEY_ID=old" not in written
-    assert f"[hub][][{tmp_path}/.kube/glueops/{NAME}-{accounts[NAME]}]" in first
+    assert "[hub][][mine]" in first
 
     config = configparser.ConfigParser()
     config.read(tmp_path / ".aws/glueops" / f"{NAME}-{accounts[NAME]}")
@@ -138,11 +137,8 @@ def test_env_reports_what_is_ready_and_never_waits_for_a_login(paste, accounts, 
     ended = paste()
     assert "Not logged in." in ended and "Ready" not in ended
     assert "Run the account setup again." in paste(LOGGED_IN="yes")
-    assert f"Ready: AWS for {NAME} ({accounts[NAME]}). No captain-cluster is ready in us-west-2" in paste(LOGGED_IN="yes", ROLE="yes")
-    assert f"Ready: AWS and kubectl for {NAME} ({accounts[NAME]})." in paste(LOGGED_IN="yes", ROLE="yes", CLUSTER="yes")
-    calls = (tmp_path / "calls").read_text()
-    assert "sso login" not in calls
-    assert "hub eks update-kubeconfig --name captain-cluster --profile captain" in calls
+    assert f"Ready: AWS for {NAME} ({accounts[NAME]}) in us-west-2." in paste(LOGGED_IN="yes", ROLE="yes")
+    assert "sso login" not in (tmp_path / "calls").read_text()
 
 
 def test_env_shows_how_long_the_login_lasts(paste, tmp_path):
@@ -276,7 +272,7 @@ def test_customer_env(tmp_path):
     response = TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, "region": "eu-central-1"})
     assert response.status_code == 200
     assert "# AWS access for acmecorp (111122223333)." in response.text
-    assert "is ready in eu-central-1" in response.text
+    assert ") in eu-central-1." in response.text
     assert "the customer has run setup-role.sh" in response.text
     assert f'iam_role_external_id = "{CUSTOMER["external_id"]}"' in response.text
 
@@ -318,7 +314,7 @@ def test_accounts_with_the_same_name_do_not_share_settings():
         return {line for line in text.splitlines() if line.startswith("export ")} - {"export AWS_PROFILE=hub"}
 
     staging, production = exports("111122223333"), exports("999988887777")
-    assert len(staging) == len(production) == 2 and not staging & production
+    assert len(staging) == len(production) == 1 and not staging & production
 
 
 def test_customer_env_rejects_a_name_too_long_for_a_file():
