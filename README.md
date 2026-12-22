@@ -29,6 +29,9 @@ The CLI self-updates automatically when the API version changes. See [`cli/`](cl
 ```bash
 AWS_GLUEOPS_ROCKS_ORG_ACCESS_KEY
 AWS_GLUEOPS_ROCKS_ORG_SECRET_KEY
+AWS_HUB_ACCOUNT_ID                # dev hub account that engineers reach sub-accounts through; they need the CaptainAccess permission set in it
+AWS_HUB_SSO_START_URL             # e.g. https://example.awsapps.com/start
+AWS_HUB_SSO_REGION                # region of IAM Identity Center
 GITHUB_TOKEN
 RUSTFS_ENDPOINT=rustfs.glueopshosted.rocks   # host[:port], no scheme
 RUSTFS_ACCESS_KEY_ID              # admin creds: used to manage buckets and per-bucket IAM users

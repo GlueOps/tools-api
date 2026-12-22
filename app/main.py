@@ -161,13 +161,13 @@ async def hello(request: StorageBucketsRequest):
     return storage.create_all_buckets(request.captain_domain)
 
 
-@app.post("/v1/setup-aws-account-credentials", response_class=PlainTextResponse, summary="Get admin credentials for an AWS sub-account")
-async def create_credentials_for_aws_captain_account(request: AwsCredentialsRequest):
+@app.post("/v1/setup-aws-account-credentials", response_class=PlainTextResponse, summary="Set up access to an AWS sub-account")
+def create_credentials_for_aws_captain_account(request: AwsCredentialsRequest):
     """
-    If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.
-    This can also be used to just get Admin access to a desired sub account.
+    If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
+    It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
     """
-    return aws_setup_test_account_credentials.create_admin_credentials_within_captain_account(request.aws_sub_account_name)
+    return aws_setup_test_account_credentials.set_up_captain_account_access(request.aws_sub_account_name)
 
 
 @app.delete("/v1/nuke-aws-captain-account", summary="Nuke an AWS sub-account (destructive)")

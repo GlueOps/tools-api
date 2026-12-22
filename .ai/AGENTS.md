@@ -24,7 +24,7 @@ fastapi dev
 fastapi run
 ```
 
-Required environment variables: `AWS_GLUEOPS_ROCKS_ORG_ACCESS_KEY`, `AWS_GLUEOPS_ROCKS_ORG_SECRET_KEY`, `GITHUB_TOKEN`, `RUSTFS_ENDPOINT`, `RUSTFS_ACCESS_KEY_ID`, `RUSTFS_SECRET_KEY` (RustFS admin credentials — `storage.py` creates one IAM user per bucket and hands those scoped keys out in the generated config, never the admin keys; on re-create, previous buckets for the captain domain are deleted only if empty, otherwise they get a 1-day expiration lifecycle rule and are deleted by a later call; optional: `RUSTFS_REGION`, default `us-east-1`; `RUSTFS_USE_SSL`, default `true`).
+Required environment variables: `AWS_GLUEOPS_ROCKS_ORG_ACCESS_KEY`, `AWS_GLUEOPS_ROCKS_ORG_SECRET_KEY`, `AWS_HUB_ACCOUNT_ID`, `AWS_HUB_SSO_START_URL`, `AWS_HUB_SSO_REGION`, `GITHUB_TOKEN`, `RUSTFS_ENDPOINT`, `RUSTFS_ACCESS_KEY_ID`, `RUSTFS_SECRET_KEY` (RustFS admin credentials — `storage.py` creates one IAM user per bucket and hands those scoped keys out in the generated config, never the admin keys; on re-create, previous buckets for the captain domain are deleted only if empty, otherwise they get a 1-day expiration lifecycle rule and are deleted by a later call; optional: `RUSTFS_REGION`, default `us-east-1`; `RUSTFS_USE_SSL`, default `true`).
 
 ## Build
 
@@ -33,6 +33,12 @@ docker build -t tools-api .
 ```
 
 The Dockerfile uses `python:3.14-slim` as base, installs dependencies via pipenv (`--system`), and accepts build args: `VERSION`, `COMMIT_SHA`, `SHORT_SHA`, `BUILD_TIMESTAMP`, `GIT_REF`. Devbox is used for local development only (Python 3.13 via nixpkgs), not in container builds.
+
+Unit tests run in Docker, and in CI before the image is pushed:
+
+```bash
+docker build --target test .
+```
 
 ## Architecture
 
@@ -47,6 +53,8 @@ All routes are defined directly in `main.py` (no router separation). Each route 
 GitHub workflow endpoints (`github.py`) dispatch workflows via the GitHub API and poll for the resulting run ID. They return JSON with `status_code`, `all_jobs_url`, `run_id`, and `run_url`. A separate `/v1/github/workflow-run-status` endpoint accepts any GitHub Actions run URL and returns its current status. All GitHub API calls use a centralized `_get_headers()` with the `X-GitHub-Api-Version` header.
 
 The `/v1/k3d-lb-nodes` endpoints (`k3d_lb.py`) provision Chisel exit nodes on Proxmox. Flow: Waggle (placement oracle) is consulted first — a pool named `k3d-lb-<captain_domain>` is created against a pre-existing datacenter and slot, which yields placements (one hypervisor per VM). The VMs are then created via the Proxmox REST API: cached debian-13 qcow2 import, cloud-init NoCloud ISO (docker + chisel server), guest-agent-based IP discovery, and each Proxmox `vmid` is backfilled onto its Waggle placement. The API clients (`ProxmoxClient`, `WaggleClient`) live in the shared `glueops-helpers` library (v0.7.0+); `k3d_lb.py` constructs them from env vars and keeps only the orchestration, tag constants, and pool naming. VMs are tagged `tools-api;glueops-k3d-lb;<captain_domain>` in Proxmox (captain_domain is lowercased at the entry points because Proxmox lowercases tags); deletion is driven by those tags (all three required) plus removal of the Waggle pool, and also sweeps orphaned cloud-init ISOs. The create endpoint reuses `chisel.py` for credentials/suffixes/manifest generation; delete is tag/pool-driven. Requires Proxmox VE 8.4+ (qcow2 via the `import` content type of download-url). See README for the `WAGGLE_*` / `PROXMOX_*` env vars.
+
+The `/v1/setup-aws-account-credentials` endpoint (`aws_setup_test_account_credentials.py`) gives engineers access to a dev sub-account without IAM users or keys. It uses the management account's `OrganizationAccountAccessRole` to create `glueops-captain-role`, which trusts only the dev hub account with an external ID, and returns the commands to log in. Only `glueops-captain-*` accounts are accepted; they are assumed to be freshly nuked, so any other trust on the role is replaced. The external ID is derived from the account ID, so it stays the same after a nuke. Customer accounts use random IDs and `setup-role.sh` from GlueOps/aws-customer-access instead.
 
 ## Key Dependencies
 

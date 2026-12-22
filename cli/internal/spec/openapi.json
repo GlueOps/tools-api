@@ -47,8 +47,8 @@
     },
     "/v1/setup-aws-account-credentials": {
       "post": {
-        "summary": "Get admin credentials for an AWS sub-account",
-        "description": "If you are testing in AWS/EKS you will need an AWS account to test with. This request will provide you with admin level credentials to the sub account you specify.\nThis can also be used to just get Admin access to a desired sub account.",
+        "summary": "Set up access to an AWS sub-account",
+        "description": "If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.\nIt returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.",
         "operationId": "create_credentials_for_aws_captain_account_v1_setup_aws_account_credentials_post",
         "requestBody": {
           "content": {
@@ -469,6 +469,7 @@
         "properties": {
           "aws_sub_account_name": {
             "type": "string",
+            "pattern": "^glueops-captain-[a-z0-9-]+$",
             "title": "Aws Sub Account Name",
             "example": "glueops-captain-foobar"
           }

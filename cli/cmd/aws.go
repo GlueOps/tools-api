@@ -15,7 +15,7 @@ var awsCmd = &cobra.Command{
 
 var awsSetupCredentialsCmd = &cobra.Command{
 	Use:   "setup-credentials",
-	Short: spec.Summary("/v1/setup-aws-account-credentials", "post", "Get admin credentials for an AWS sub-account"),
+	Short: spec.Summary("/v1/setup-aws-account-credentials", "post", "Set up access to an AWS sub-account"),
 	Long:  spec.Description("/v1/setup-aws-account-credentials", "post", ""),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		accountName, _ := cmd.Flags().GetString("account-name")
