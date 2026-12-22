@@ -2,6 +2,7 @@ import configparser
 import json
 import os
 import subprocess
+from datetime import datetime, timedelta, timezone
 
 import boto3
 import pytest
@@ -72,6 +73,7 @@ def test_creates_role_that_trusts_only_the_hub(managed_policies, accounts):
 
 FAKE_AWS = """#!/bin/sh
 echo "$AWS_PROFILE $*" >> "$HOME/calls"
+[ -e "$HOME/.aws/cli/cache" ] && exit 0  # saved credentials outlive the login
 case "$*" in
   "sts get-caller-identity") [ "$LOGGED_IN" = yes ] ;;
   "sts get-caller-identity --profile captain") [ "$ROLE" = yes ] ;;
@@ -107,10 +109,10 @@ def test_pasting_replaces_env_and_writes_both_profiles(paste, accounts, tmp_path
     first = paste()
     written = (tmp_path / ".env").read_text()
     assert "LEFTOVER" not in written and "ACCESS_KEY_ID=old" not in written
-    assert f"[hub][][{tmp_path}/.kube/{NAME}]" in first
+    assert f"[hub][][{tmp_path}/.kube/glueops/{NAME}-{accounts[NAME]}]" in first
 
     config = configparser.ConfigParser()
-    config.read(tmp_path / ".aws" / NAME)
+    config.read(tmp_path / ".aws/glueops" / f"{NAME}-{accounts[NAME]}")
     assert {name: dict(config[name]) for name in config.sections()} == {
         "profile hub": {
             "sso_start_url": "https://example.awsapps.com/start",
@@ -126,18 +128,36 @@ def test_pasting_replaces_env_and_writes_both_profiles(paste, accounts, tmp_path
             "region": "us-west-2",
         },
     }
-    assert paste("source .env") == first.replace("[hub]", "Not logged in. Run: aws sso login --use-device-code\n[hub]")
+    assert paste("source .env") == first.replace("[hub]", first.partition("[hub]")[0] + "[hub]")
     assert (tmp_path / ".env").read_text() == written
 
 
-def test_env_reports_what_is_ready_and_never_waits_for_a_login(paste, tmp_path):
+def test_env_reports_what_is_ready_and_never_waits_for_a_login(paste, accounts, tmp_path):
     assert "Not logged in." in paste()
+    (tmp_path / ".aws/cli/cache").mkdir(parents=True)
+    ended = paste()
+    assert "Not logged in." in ended and "Ready" not in ended
     assert "Run the account setup again." in paste(LOGGED_IN="yes")
-    assert f"Ready: AWS for {NAME}. There is no cluster yet" in paste(LOGGED_IN="yes", ROLE="yes")
-    assert f"Ready: AWS and kubectl for {NAME}." in paste(LOGGED_IN="yes", ROLE="yes", CLUSTER="yes")
+    assert f"Ready: AWS for {NAME} ({accounts[NAME]}). There is no captain-cluster in us-west-2" in paste(LOGGED_IN="yes", ROLE="yes")
+    assert f"Ready: AWS and kubectl for {NAME} ({accounts[NAME]})." in paste(LOGGED_IN="yes", ROLE="yes", CLUSTER="yes")
     calls = (tmp_path / "calls").read_text()
     assert "sso login" not in calls
     assert "hub eks update-kubeconfig --name captain-cluster --profile captain" in calls
+
+
+def test_env_shows_how_long_the_login_lasts(paste, tmp_path):
+    def token(url, **left):
+        expires = datetime.now(timezone.utc) + timedelta(**left)
+        return json.dumps({"startUrl": url, "accessToken": "x", "expiresAt": expires.strftime("%Y-%m-%dT%H:%M:%SZ")})
+
+    assert "Login lasts" not in paste(LOGGED_IN="yes")
+    cache = tmp_path / ".aws/sso/cache"
+    cache.mkdir(parents=True)
+    (cache / "registration.json").write_text('{"clientId": "x", "expiresAt": "2099-01-01T00:00:00Z"}')
+    (cache / "other-portal.json").write_text(token("https://other.example.com/start", hours=7))
+    (cache / "this-portal.json").write_text(token("https://example.awsapps.com/start", hours=5, minutes=30, seconds=30))
+    assert "Login lasts another 5h 30m." in paste(LOGGED_IN="yes")
+    assert "Login lasts" not in paste()
 
 
 def test_env_asks_for_a_login_only_when_needed(paste, tmp_path):
@@ -239,3 +259,64 @@ def test_aws_error_is_reported_without_a_traceback(accounts, monkeypatch):
 def test_request_rejects_other_accounts(name):
     with pytest.raises(ValidationError):
         AwsCredentialsRequest(aws_sub_account_name=name)
+
+
+CUSTOMER = {
+    "name": "acmecorp",
+    "role_arn": "arn:aws:iam::111122223333:role/glueops-captain-role",
+    "external_id": "7c1e4f0a-52b3-4d19-9f0e-3a6b8c2d1e47",
+    "hub_account_id": "444455556666",
+    "sso_start_url": "https://example.awsapps.com/start",
+    "sso_region": "eu-west-1",
+}
+
+
+def test_customer_env(tmp_path):
+    response = TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, "region": "eu-central-1"})
+    assert response.status_code == 200
+    assert "# AWS access for acmecorp (111122223333)." in response.text
+    assert f'iam_role_external_id = "{CUSTOMER["external_id"]}"' in response.text
+
+    subprocess.run(["bash", "-euc", response.text], cwd=tmp_path, stdin=subprocess.DEVNULL, check=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
+    config = configparser.ConfigParser()
+    config.read(tmp_path / ".aws/glueops/acmecorp-111122223333")
+    assert dict(config["profile hub"]) == {
+        "sso_start_url": CUSTOMER["sso_start_url"],
+        "sso_region": "eu-west-1",
+        "sso_account_id": "444455556666",
+        "sso_role_name": "CaptainAccess",
+        "region": "eu-central-1",
+    }
+    assert dict(config["profile captain"]) == {
+        "source_profile": "hub",
+        "role_arn": CUSTOMER["role_arn"],
+        "external_id": CUSTOMER["external_id"],
+        "region": "eu-central-1",
+    }
+
+
+def test_customer_env_region_defaults_to_us_west_2():
+    assert "region = us-west-2" in TestClient(app).post("/v1/customer-aws-env", json=CUSTOMER).text
+
+
+@pytest.mark.parametrize("field", [*CUSTOMER, "region"])
+@pytest.mark.parametrize("value", ["", "$(id)", "a;id", "a b", "a'b", "a\nENV\nid"])
+def test_customer_env_rejects_values_that_could_run_commands(field, value):
+    good = {**CUSTOMER, "region": "us-west-2"}[field]
+    for bad in {value, good + value} - {good}:
+        response = TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, field: bad})
+        assert response.status_code == 422, (field, bad)
+
+
+def test_accounts_with_the_same_name_do_not_share_settings():
+    def exports(account_id):
+        role_arn = CUSTOMER["role_arn"].replace("111122223333", account_id)
+        text = TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, "role_arn": role_arn}).text
+        return {line for line in text.splitlines() if line.startswith("export ")} - {"export AWS_PROFILE=hub"}
+
+    staging, production = exports("111122223333"), exports("999988887777")
+    assert len(staging) == len(production) == 2 and not staging & production
+
+
+def test_customer_env_rejects_a_name_too_long_for_a_file():
+    assert TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, "name": "a" * 65}).status_code == 422

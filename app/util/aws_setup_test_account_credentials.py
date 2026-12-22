@@ -75,6 +75,73 @@ def _ensure_role(iam, hub_account_id, external_id):
     iam.attach_role_policy(RoleName=ROLE_NAME, PolicyArn=ADMIN_POLICY_ARN)
 
 
+def _env_block(name, role_arn, external_id, hub_account_id, sso_start_url, sso_region, region, fix):
+    """A block to paste that replaces the .env in a cluster repository. Callers must validate every value: it goes into a shell."""
+    account_id = role_arn.split(":")[4]
+    # OpenTofu uses the hub profile, because the EKS module assumes the role itself. kubectl and the AWS CLI use captain.
+    return f"""\
+cat >| .env <<'ENV'
+# AWS access for {name} ({account_id}). No secrets in here.
+# Pasting a new one replaces this whole file, so keep other settings elsewhere.
+#
+# In the module block of the cluster (needs EKS module v0.57.0 or newer):
+#   iam_role_to_assume   = "{role_arn}"
+#   iam_role_external_id = "{external_id}"
+
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION AWS_DEFAULT_REGION
+export AWS_CONFIG_FILE=~/.aws/glueops/{name}-{account_id}
+export KUBECONFIG=~/.kube/glueops/{name}-{account_id}
+export AWS_PROFILE=hub
+
+mkdir -p ~/.aws/glueops ~/.kube/glueops
+cat >| "$AWS_CONFIG_FILE" <<'EOF'
+# For logging in, and OpenTofu.
+[profile hub]
+sso_start_url = {sso_start_url}
+sso_region = {sso_region}
+sso_account_id = {hub_account_id}
+sso_role_name = {HUB_PERMISSION_SET}
+region = {region}
+
+# For kubectl, and the AWS CLI with --profile captain.
+[profile captain]
+source_profile = hub
+role_arn = {role_arn}
+external_id = {external_id}
+region = {region}
+EOF
+
+# The AWS CLI keeps using saved credentials for hours after a login ends, but OpenTofu does not. Clear them, so the checks
+# below are right for both. The CLI gets new ones by itself.
+rm -rf ~/.aws/cli/cache || true
+# Log in, only if needed, and only when someone is there to approve it.
+# Only ever approve a code that is showing in your own terminal.
+if ! aws sts get-caller-identity > /dev/null 2>&1 && [ -t 0 ]; then
+  aws sso login --use-device-code
+fi
+if ! aws sts get-caller-identity > /dev/null 2>&1; then
+  echo "Not logged in. Run: aws sso login --use-device-code"
+  echo "If you just did, check the hub account ID, and that you have {HUB_PERMISSION_SET} in it."
+else
+  # Needs jq. Without it, the time is left out.
+  jq -rs --arg url "{sso_start_url}" '
+    map(select(.startUrl == $url and .accessToken) | .expiresAt | sub("[+]00:00$"; "Z") | fromdate - now) | max // empty
+    | "Login lasts another \\(. / 3600 | floor)h \\(. % 3600 / 60 | floor)m."
+  ' ~/.aws/sso/cache/*.json 2> /dev/null || true
+  # Set up kubectl, once the cluster exists.
+  if aws eks update-kubeconfig --name captain-cluster --profile captain > /dev/null 2>&1; then
+    echo "Ready: AWS and kubectl for {name} ({account_id})."
+  elif aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
+    echo "Ready: AWS for {name} ({account_id}). There is no captain-cluster in {region}, so kubectl is not set up."
+  else
+    echo "Logged in, but the role in {name} ({account_id}) is not usable. {fix}"
+  fi
+fi
+ENV
+source .env
+"""
+
+
 def set_up_captain_account_access(account_name):
     hub_account_id = _required_env("AWS_HUB_ACCOUNT_ID", r"\d{12}")
     sso_start_url = _required_env("AWS_HUB_SSO_START_URL", r"https://[\w./#-]+")
@@ -96,55 +163,26 @@ def set_up_captain_account_access(account_name):
         ) from error
     logger.info(f"AWS access set up for {account_name} ({account_id})")
 
-    role_arn = f"arn:aws:iam::{account_id}:role/{ROLE_NAME}"
-    # OpenTofu uses the hub profile, because the EKS module assumes the role itself. kubectl and the AWS CLI use captain.
-    return f"""\
-cat >| .env <<'ENV'
-# AWS access for {account_name} ({account_id}). No secrets in here.
-# Setting the account up again replaces this whole file, so keep other settings elsewhere.
-#
-# In the module block of the cluster (needs EKS module v0.57.0 or newer):
-#   iam_role_to_assume   = "{role_arn}"
-#   iam_role_external_id = "{external_id}"
+    return _env_block(
+        account_name,
+        f"arn:aws:iam::{account_id}:role/{ROLE_NAME}",
+        external_id,
+        hub_account_id,
+        sso_start_url,
+        sso_region,
+        region="us-west-2",
+        fix="Run the account setup again.",
+    )
 
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION AWS_DEFAULT_REGION
-export AWS_CONFIG_FILE=~/.aws/{account_name}
-export KUBECONFIG=~/.kube/{account_name}
-export AWS_PROFILE=hub
 
-mkdir -p ~/.aws ~/.kube
-cat >| "$AWS_CONFIG_FILE" <<'EOF'
-# For logging in, and OpenTofu.
-[profile hub]
-sso_start_url = {sso_start_url}
-sso_region = {sso_region}
-sso_account_id = {hub_account_id}
-sso_role_name = {HUB_PERMISSION_SET}
-region = us-west-2
-
-# For kubectl, and the AWS CLI with --profile captain.
-[profile captain]
-source_profile = hub
-role_arn = {role_arn}
-external_id = {external_id}
-region = us-west-2
-EOF
-
-# Log in, only if needed, and only when someone is there to approve it.
-# Only ever approve a code that is showing in your own terminal.
-if ! aws sts get-caller-identity > /dev/null 2>&1 && [ -t 0 ]; then
-  aws sso login --use-device-code
-fi
-# Set up kubectl, once the cluster exists.
-if aws eks update-kubeconfig --name captain-cluster --profile captain > /dev/null 2>&1; then
-  echo "Ready: AWS and kubectl for {account_name}."
-elif aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
-  echo "Ready: AWS for {account_name}. There is no cluster yet, so kubectl is not set up."
-elif aws sts get-caller-identity > /dev/null 2>&1; then
-  echo "Logged in, but {ROLE_NAME} in {account_name} is not usable. Run the account setup again."
-else
-  echo "Not logged in. Run: aws sso login --use-device-code"
-fi
-ENV
-source .env
-"""
+def customer_env(request):
+    return _env_block(
+        request.name,
+        request.role_arn,
+        request.external_id,
+        request.hub_account_id,
+        request.sso_start_url,
+        request.sso_region,
+        request.region,
+        fix="Check the values in this file, and that the customer has run setup-role.sh.",
+    )

@@ -38,6 +38,30 @@ type CaptainManifestsRequest struct {
 	TenantGithubOrganizationName                 string `json:"tenant_github_organization_name"`
 }
 
+// CustomerAwsEnvRequest defines model for CustomerAwsEnvRequest.
+type CustomerAwsEnvRequest struct {
+	// ExternalId External ID printed by setup-role.sh.
+	ExternalId string `json:"external_id"`
+
+	// HubAccountId Hub account that the role trusts.
+	HubAccountId string `json:"hub_account_id"`
+
+	// Name Short name for the customer account, such as acmecorp-prod. It is shown when the .env is loaded.
+	Name string `json:"name"`
+
+	// Region Region of the cluster.
+	Region *string `json:"region,omitempty"`
+
+	// RoleArn Role ARN printed by setup-role.sh. Check that the account in it is the customer you expect.
+	RoleArn string `json:"role_arn"`
+
+	// SsoRegion Region of IAM Identity Center in that organization.
+	SsoRegion string `json:"sso_region"`
+
+	// SsoStartUrl AWS access portal URL of the organization that the hub is in.
+	SsoStartUrl string `json:"sso_start_url"`
+}
+
 // GitHubWorkflowRunStatusRequest defines model for GitHubWorkflowRunStatusRequest.
 type GitHubWorkflowRunStatusRequest struct {
 	RunUrl string `json:"run_url"`
@@ -126,6 +150,9 @@ type ValidationError_Loc_Item struct {
 
 // CreateCaptainManifestsV1CaptainManifestsPostJSONRequestBody defines body for CreateCaptainManifestsV1CaptainManifestsPost for application/json ContentType.
 type CreateCaptainManifestsV1CaptainManifestsPostJSONRequestBody = CaptainManifestsRequest
+
+// CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody defines body for CreateCustomerAwsEnvV1CustomerAwsEnvPost for application/json ContentType.
+type CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody = CustomerAwsEnvRequest
 
 // GetWorkflowRunStatusV1GithubWorkflowRunStatusPostJSONRequestBody defines body for GetWorkflowRunStatusV1GithubWorkflowRunStatusPost for application/json ContentType.
 type GetWorkflowRunStatusV1GithubWorkflowRunStatusPostJSONRequestBody = GitHubWorkflowRunStatusRequest
@@ -313,6 +340,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/captain-manifests (the `CreateCaptainManifestsV1CaptainManifestsPost` operationId).
 	CreateCaptainManifestsV1CaptainManifestsPost(ctx context.Context, body CreateCaptainManifestsV1CaptainManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBody Create the .env file for a customer's AWS account
+	//
+	// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+	// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+	CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCustomerAwsEnvV1CustomerAwsEnvPost Create the .env file for a customer's AWS account
+	//
+	// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+	// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+	CreateCustomerAwsEnvV1CustomerAwsEnvPost(ctx context.Context, body CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkflowRunStatusV1GithubWorkflowRunStatusPostWithBody Get the status of a GitHub Actions workflow run
 	//
@@ -637,6 +684,46 @@ func (c *Client) CreateCaptainManifestsV1CaptainManifestsPostWithBody(ctx contex
 // Corresponds with POST /v1/captain-manifests (the `CreateCaptainManifestsV1CaptainManifestsPost` operationId).
 func (c *Client) CreateCaptainManifestsV1CaptainManifestsPost(ctx context.Context, body CreateCaptainManifestsV1CaptainManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCaptainManifestsV1CaptainManifestsPostRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBody Create the .env file for a customer's AWS account
+//
+// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+func (c *Client) CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCustomerAwsEnvV1CustomerAwsEnvPost Create the .env file for a customer's AWS account
+//
+// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+func (c *Client) CreateCustomerAwsEnvV1CustomerAwsEnvPost(ctx context.Context, body CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1201,6 +1288,46 @@ func NewCreateCaptainManifestsV1CaptainManifestsPostRequestWithBody(server strin
 	return req, nil
 }
 
+// NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequest calls the generic CreateCustomerAwsEnvV1CustomerAwsEnvPost builder with application/json body
+func NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequest(server string, body CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequestWithBody constructs an http.Request for the CreateCustomerAwsEnvV1CustomerAwsEnvPost method, with any body, and a specified content type
+func NewCreateCustomerAwsEnvV1CustomerAwsEnvPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/customer-aws-env")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetWorkflowRunStatusV1GithubWorkflowRunStatusPostRequest calls the generic GetWorkflowRunStatusV1GithubWorkflowRunStatusPost builder with application/json body
 func NewGetWorkflowRunStatusV1GithubWorkflowRunStatusPostRequest(server string, body GetWorkflowRunStatusV1GithubWorkflowRunStatusPostJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -1703,6 +1830,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/captain-manifests (the `CreateCaptainManifestsV1CaptainManifestsPost` operationId).
 	CreateCaptainManifestsV1CaptainManifestsPostWithResponse(ctx context.Context, body CreateCaptainManifestsV1CaptainManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCaptainManifestsV1CaptainManifestsPostResponse, error)
 
+	// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBodyWithResponse Create the .env file for a customer's AWS account
+	//
+	// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+	// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+	CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse, error)
+
+	// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithResponse Create the .env file for a customer's AWS account
+	//
+	// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+	// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+	CreateCustomerAwsEnvV1CustomerAwsEnvPostWithResponse(ctx context.Context, body CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse, error)
+
 	// GetWorkflowRunStatusV1GithubWorkflowRunStatusPostWithBodyWithResponse Get the status of a GitHub Actions workflow run
 	//
 	// Provide a GitHub Actions run URL (e.g. https://github.com/owner/repo/actions/runs/12345678) and get the current status of that workflow run.
@@ -2033,6 +2180,47 @@ func (r CreateCaptainManifestsV1CaptainManifestsPostResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateCaptainManifestsV1CaptainManifestsPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2555,6 +2743,38 @@ func (c *ClientWithResponses) CreateCaptainManifestsV1CaptainManifestsPostWithRe
 	return ParseCreateCaptainManifestsV1CaptainManifestsPostResponse(rsp)
 }
 
+// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBodyWithResponse Create the .env file for a customer's AWS account
+//
+// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+func (c *ClientWithResponses) CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse, error) {
+	rsp, err := c.CreateCustomerAwsEnvV1CustomerAwsEnvPostWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCustomerAwsEnvV1CustomerAwsEnvPostResponse(rsp)
+}
+
+// CreateCustomerAwsEnvV1CustomerAwsEnvPostWithResponse Create the .env file for a customer's AWS account
+//
+// Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+// Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/customer-aws-env (the `CreateCustomerAwsEnvV1CustomerAwsEnvPost` operationId).
+func (c *ClientWithResponses) CreateCustomerAwsEnvV1CustomerAwsEnvPostWithResponse(ctx context.Context, body CreateCustomerAwsEnvV1CustomerAwsEnvPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse, error) {
+	rsp, err := c.CreateCustomerAwsEnvV1CustomerAwsEnvPost(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCustomerAwsEnvV1CustomerAwsEnvPostResponse(rsp)
+}
+
 // GetWorkflowRunStatusV1GithubWorkflowRunStatusPostWithBodyWithResponse Get the status of a GitHub Actions workflow run
 //
 // Provide a GitHub Actions run URL (e.g. https://github.com/owner/repo/actions/runs/12345678) and get the current status of that workflow run.
@@ -2990,6 +3210,32 @@ func ParseCreateCaptainManifestsV1CaptainManifestsPostResponse(rsp *http.Respons
 	}
 
 	response := &CreateCaptainManifestsV1CaptainManifestsPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCustomerAwsEnvV1CustomerAwsEnvPostResponse parses an HTTP response from a CreateCustomerAwsEnvV1CustomerAwsEnvPostWithResponse call
+func ParseCreateCustomerAwsEnvV1CustomerAwsEnvPostResponse(rsp *http.Response) (*CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCustomerAwsEnvV1CustomerAwsEnvPostResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -26,6 +26,7 @@ CMD ["fastapi", "run"]
 
 # Runs the unit tests: docker build --target test .
 FROM app AS test
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends jq
 RUN pip install --no-cache-dir moto==5.2.7 pytest==9.2.0
 COPY tests/unit /code/tests/unit
 RUN PYTHONPATH=app pytest -q tests/unit

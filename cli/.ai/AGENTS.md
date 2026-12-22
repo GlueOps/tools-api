@@ -62,7 +62,7 @@ cli/
 │   ├── login.go                    # tools login (device code flow)
 │   ├── logout.go                   # tools logout
 │   ├── storage_buckets.go          # tools storage-buckets create
-│   ├── aws.go                      # tools aws setup-credentials, aws nuke-account
+│   ├── aws.go                      # tools aws setup-credentials, aws customer-env, aws nuke-account
 │   ├── nuke.go                     # tools nuke captain-domain-data
 │   ├── github.go                   # tools github reset-org, github workflow-status
 │   ├── k3d_lb.go                   # tools k3d-lb-nodes create, k3d-lb-nodes delete
