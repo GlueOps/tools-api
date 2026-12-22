@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/GlueOps/tools-api/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* /v1/setup-aws-account-credentials no longer creates an IAM user or returns access keys. It returns commands to log in with SSO, needs AWS_HUB_ACCOUNT_ID, AWS_HUB_SSO_START_URL and AWS_HUB_SSO_REGION, and only accepts glueops-captain-* accounts. Clusters need EKS module v0.57.0 or newer.
+
+### Features
+
+* set up AWS account access through the dev hub instead of IAM keys ([#130](https://github.com/GlueOps/tools-api/issues/130)) ([0d995e5](https://github.com/GlueOps/tools-api/commit/0d995e5e6699c7a91bfd31e9f7a5d657c629cf06))
+
 ## [0.9.0](https://github.com/GlueOps/tools-api/compare/v0.8.0...v0.9.0) (2026-10-06)
 
 
