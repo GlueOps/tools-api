@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/GlueOps/tools-api/compare/v0.10.0...v0.11.0) (2026-12-22)
+
+
+### Features
+
+* return a .env file for dev and customer AWS accounts ([#132](https://github.com/GlueOps/tools-api/issues/132)) ([7ae0940](https://github.com/GlueOps/tools-api/commit/7ae0940d795fcf9f04378e4768e5e29b43d13e27))
+
 ## [0.10.0](https://github.com/GlueOps/tools-api/compare/v0.9.0...v0.10.0) (2026-12-22)
 
 
