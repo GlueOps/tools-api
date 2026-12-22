@@ -31,6 +31,16 @@ class AwsCredentialsRequest(BaseModel):
     # The pattern keeps shared accounts out, and makes the name safe to put in the returned commands.
     aws_sub_account_name: str = Field(..., pattern=r'^glueops-captain-[a-z0-9-]+$', example='glueops-captain-foobar')
 
+class CustomerAwsEnvRequest(BaseModel):
+    # The patterns make every value safe to put in the returned shell commands.
+    name: str = Field(..., pattern=r'^[a-z0-9][a-z0-9-]*$', max_length=64, description='Short name for the customer account, such as acmecorp-prod. It is shown when the .env is loaded.', example='acmecorp')
+    role_arn: str = Field(..., pattern=r'^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@-]{1,64}$', description='Role ARN printed by setup-role.sh. Check that the account in it is the customer you expect.', example='arn:aws:iam::111122223333:role/glueops-captain-role')
+    external_id: str = Field(..., pattern=r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$', description='External ID printed by setup-role.sh.', example='00000000-0000-0000-0000-000000000000')
+    hub_account_id: str = Field(..., pattern=r'^[0-9]{12}$', description='Hub account that the role trusts.', example='444455556666')
+    sso_start_url: str = Field(..., pattern=r'^https://[A-Za-z0-9._/#-]+$', description='AWS access portal URL of the organization that the hub is in.', example='https://example.awsapps.com/start')
+    sso_region: str = Field(..., pattern=r'^[a-z0-9-]+$', description='Region of IAM Identity Center in that organization.', example='us-west-2')
+    region: str = Field('us-west-2', pattern=r'^[a-z0-9-]+$', description='Region of the cluster.', example='us-west-2')
+
 class AwsNukeAccountRequest(BaseModel):
     aws_sub_account_name: str  = Field(...,example = 'glueops-captain-foobar')
 

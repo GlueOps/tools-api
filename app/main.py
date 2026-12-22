@@ -6,7 +6,7 @@ from typing import Optional, Dict, List
 from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
 import os, glueops.setup_logging, traceback, base64, yaml, tempfile, json
-from schemas.schemas import Message, AwsCredentialsRequest, StorageBucketsRequest, AwsNukeAccountRequest, CaptainDomainNukeDataAndBackupsRequest, K3dLbNodesRequest, K3dLbNodesDeleteRequest, ResetGitHubOrganizationRequest, IncidentioAlertsManifestRequest, CaptainManifestsRequest, KubeApiserverManifestRequest, KubeRbacManifestRequest, GitHubWorkflowRunStatusRequest, VersionResponse
+from schemas.schemas import Message, AwsCredentialsRequest, CustomerAwsEnvRequest, StorageBucketsRequest, AwsNukeAccountRequest, CaptainDomainNukeDataAndBackupsRequest, K3dLbNodesRequest, K3dLbNodesDeleteRequest, ResetGitHubOrganizationRequest, IncidentioAlertsManifestRequest, CaptainManifestsRequest, KubeApiserverManifestRequest, KubeRbacManifestRequest, GitHubWorkflowRunStatusRequest, VersionResponse
 from util import storage, aws_setup_test_account_credentials, github, k3d_lb, incidentio, captain_manifests, kube_apiserver, kube_rbac
 from fastapi.responses import RedirectResponse
 
@@ -165,9 +165,19 @@ async def hello(request: StorageBucketsRequest):
 def create_credentials_for_aws_captain_account(request: AwsCredentialsRequest):
     """
     If you are testing in AWS/EKS you will need an AWS account to test with. This sets up admin access to the sub account you specify, through SSO and the GlueOps dev hub account.
-    It returns the commands to run, and the values for the cluster's module block. There are no access keys. It is safe to run again, and the values stay the same after a nuke.
+    Paste the result into a terminal in the cluster's repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl. The file also has the values for the cluster's module block.
+    There are no access keys in it. It is safe to run again, and the values stay the same after a nuke.
     """
     return aws_setup_test_account_credentials.set_up_captain_account_access(request.aws_sub_account_name)
+
+
+@app.post("/v1/customer-aws-env", response_class=PlainTextResponse, summary="Create the .env file for a customer's AWS account")
+def create_customer_aws_env(request: CustomerAwsEnvRequest):
+    """
+    Turns the values printed by setup-role.sh (GlueOps/aws-customer-access) into the same .env file that dev accounts get. It does not contact AWS or store anything.
+    Paste the result into a terminal in the customer's private repository. It replaces the .env file there and loads it. From then on, `source .env` logs you in and sets up OpenTofu, the AWS CLI and kubectl.
+    """
+    return aws_setup_test_account_credentials.customer_env(request)
 
 
 @app.delete("/v1/nuke-aws-captain-account", summary="Nuke an AWS sub-account (destructive)")
