@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -78,6 +79,8 @@ def _ensure_role(iam, hub_account_id, external_id):
 def _env_block(name, role_arn, external_id, hub_account_id, sso_start_url, sso_region, region, fix):
     """A block to paste that replaces the .env in a cluster repository. Callers must validate every value: it goes into a shell."""
     account_id = role_arn.split(":")[4]
+    # Where the AWS CLI keeps the login of a profile that has its own sso_start_url.
+    token_file = hashlib.sha1(sso_start_url.encode()).hexdigest() + ".json"
     # OpenTofu uses the hub profile, because the EKS module assumes the role itself. kubectl and the AWS CLI use captain.
     return f"""\
 cat >| .env <<'ENV'
@@ -124,15 +127,13 @@ if ! aws sts get-caller-identity > /dev/null 2>&1; then
   echo "If you just did, check the hub account ID, and that you have {HUB_PERMISSION_SET} in it."
 else
   # Needs jq. Without it, the time is left out.
-  jq -rs --arg url "{sso_start_url}" '
-    map(select(.startUrl == $url and .accessToken) | .expiresAt | sub("[+]00:00$"; "Z") | fromdate - now) | max // empty
-    | "Login lasts another \\(. / 3600 | floor)h \\(. % 3600 / 60 | floor)m."
-  ' ~/.aws/sso/cache/*.json 2> /dev/null || true
+  jq -r '.expiresAt | fromdate - now | "Login lasts another \\(. / 3600 | floor)h \\(. % 3600 / 60 | floor)m."' \\
+    ~/.aws/sso/cache/{token_file} 2> /dev/null || true
   # Set up kubectl, once the cluster exists.
   if aws eks update-kubeconfig --name captain-cluster --profile captain > /dev/null 2>&1; then
     echo "Ready: AWS and kubectl for {name} ({account_id})."
   elif aws sts get-caller-identity --profile captain > /dev/null 2>&1; then
-    echo "Ready: AWS for {name} ({account_id}). There is no captain-cluster in {region}, so kubectl is not set up."
+    echo "Ready: AWS for {name} ({account_id}). No captain-cluster is ready in {region}, so kubectl is not set up."
   else
     echo "Logged in, but the role in {name} ({account_id}) is not usable. {fix}"
   fi

@@ -138,7 +138,7 @@ def test_env_reports_what_is_ready_and_never_waits_for_a_login(paste, accounts, 
     ended = paste()
     assert "Not logged in." in ended and "Ready" not in ended
     assert "Run the account setup again." in paste(LOGGED_IN="yes")
-    assert f"Ready: AWS for {NAME} ({accounts[NAME]}). There is no captain-cluster in us-west-2" in paste(LOGGED_IN="yes", ROLE="yes")
+    assert f"Ready: AWS for {NAME} ({accounts[NAME]}). No captain-cluster is ready in us-west-2" in paste(LOGGED_IN="yes", ROLE="yes")
     assert f"Ready: AWS and kubectl for {NAME} ({accounts[NAME]})." in paste(LOGGED_IN="yes", ROLE="yes", CLUSTER="yes")
     calls = (tmp_path / "calls").read_text()
     assert "sso login" not in calls
@@ -153,9 +153,9 @@ def test_env_shows_how_long_the_login_lasts(paste, tmp_path):
     assert "Login lasts" not in paste(LOGGED_IN="yes")
     cache = tmp_path / ".aws/sso/cache"
     cache.mkdir(parents=True)
-    (cache / "registration.json").write_text('{"clientId": "x", "expiresAt": "2099-01-01T00:00:00Z"}')
-    (cache / "other-portal.json").write_text(token("https://other.example.com/start", hours=7))
-    (cache / "this-portal.json").write_text(token("https://example.awsapps.com/start", hours=5, minutes=30, seconds=30))
+    # The AWS CLI names the file after the start URL. The same portal can have another login under another name.
+    (cache / "another-login.json").write_text(token("https://example.awsapps.com/start", hours=7))
+    (cache / "e8be5486177c5b5392bd9aa76563515b29358e6e.json").write_text(token("https://example.awsapps.com/start", hours=5, minutes=30, seconds=30))
     assert "Login lasts another 5h 30m." in paste(LOGGED_IN="yes")
     assert "Login lasts" not in paste()
 
@@ -166,6 +166,7 @@ def test_env_asks_for_a_login_only_when_needed(paste, tmp_path):
     assert "sso login" not in (tmp_path / "calls").read_text()
     paste(stdin=terminal, FAKE_LOGIN="yes")
     assert "hub sso login --use-device-code" in (tmp_path / "calls").read_text()
+    assert "Not logged in" not in paste(stdin=terminal, LOGGED_IN="yes", ROLE="yes")
     os.close(terminal)
     os.close(controller)
 
@@ -275,6 +276,8 @@ def test_customer_env(tmp_path):
     response = TestClient(app).post("/v1/customer-aws-env", json={**CUSTOMER, "region": "eu-central-1"})
     assert response.status_code == 200
     assert "# AWS access for acmecorp (111122223333)." in response.text
+    assert "is ready in eu-central-1" in response.text
+    assert "the customer has run setup-role.sh" in response.text
     assert f'iam_role_external_id = "{CUSTOMER["external_id"]}"' in response.text
 
     subprocess.run(["bash", "-euc", response.text], cwd=tmp_path, stdin=subprocess.DEVNULL, check=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
